@@ -90,10 +90,12 @@ class JavascriptMessageHub {
   }
 
   func callListener(forEvent name: String, withDataObject dataObject: Any?, userInfo: Any? = nil) {
-    guard let callback = listeners[name] else { return }
-    let data = JSValue(object: dataObject, in: callback.value.context) ?? NSNull()
-    let userInfo = userInfo ?? NSNull()
-    callback.value.call(withArguments: [data, userInfo])
+    // async: replying synchronously would re-enter the sender's JS VM and crash JavaScriptCore in GC
+    DispatchQueue.main.async { [weak self] in
+      guard let callback = self?.listeners[name]?.value else { return }
+      let data = JSValue(object: dataObject, in: callback.context) ?? NSNull()
+      callback.call(withArguments: [data, userInfo ?? NSNull()])
+    }
   }
 
   func receiveMessageFromUserContentController(_ message: WKScriptMessage) {
